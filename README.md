@@ -4,10 +4,12 @@
   <img src="https://img.shields.io/badge/status-alpha-yellow" alt="Alpha">
 </p>
 
-<h1 align="center">CJK PPTX Engine</h1>
+<h1 align="center">CJK PPTX Engine · 中文 PPT 量字引擎</h1>
 <p align="center">
   <b>让 AI 生成的中文 PPT 不再「字顶穿框」。</b><br>
-  从字体文件读取真实度量，逐字量宽、逐行算高，精度经 PowerPoint 渲染校准验证。
+  根治 python-pptx 中文文字溢出，专为 AI 生成 PPT 设计。
+  真字体测量 + 精确折行 + 自动缩字 + 交付审计。<br>
+  已校准：微软雅黑 / 宋体 / 黑体 / 楷体 / 仿宋 / 等线。
 </p>
 
 ---
