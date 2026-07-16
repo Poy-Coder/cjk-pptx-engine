@@ -73,6 +73,12 @@ pip install -e .
 
 ## 快速上手
 
+### 🤖 给 AI 用的快捷指令
+
+想让你的 AI（Claude / ChatGPT 等）做中文 PPT 时不溢出？直接把 [`PROMPT.md`](PROMPT.md) 发给它就行。
+
+[➡️ 打开 PROMPT.md](PROMPT.md)
+
 ### 一行命令安装
 
 ```bash
