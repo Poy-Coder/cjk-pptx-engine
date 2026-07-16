@@ -322,3 +322,7 @@ AI 在写 python-pptx 代码时，按这个模板做就能避免溢出：
 ## License
 
 [MIT](LICENSE) © 2026 Poy-Coder
+
+---
+
+**项目早期，欢迎参与。** 校准测试、字体覆盖、新功能……看 [CONTRIBUTING.md](CONTRIBUTING.md) 找你能帮上忙的方向 🦊
