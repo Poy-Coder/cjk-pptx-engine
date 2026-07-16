@@ -304,6 +304,21 @@ AI 在写 python-pptx 代码时，按这个模板做就能避免溢出：
 
 > 接入遇到问题？提 [Issue](https://github.com/Poy-Coder/cjk-pptx-engine/issues) 或 PR。
 
+## 在自己机器上验证精度
+
+不同操作系统、Office 版本、字体文件版本可能导致渲染差异。仓库提供了自校准脚本：
+
+```bash
+# 在本机跑一遍，验证引擎精度
+python scripts/self_calibrate.py
+```
+
+这会生成一个 `self_calibrate.pptx`，每页包含：
+- 🔴 **红线** = 引擎预测的文本底部
+- 🔵 **蓝线** = ×1.10 安全系数
+
+打开 PPTX 看文字底部与哪条线对齐，把结果截图贴到 [Issue](https://github.com/Poy-Coder/cjk-pptx-engine/issues) 里，帮更多人校准 🦊
+
 ## 核心函数
 
 | 函数 | 用途 |
