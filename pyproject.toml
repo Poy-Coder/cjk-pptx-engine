@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cjk-pptx-engine"
+version = "0.1.0"
+description = "CJK-aware text measurement engine for python-pptx — stops Chinese text overflow in AI-generated presentations"
+readme = "README.md"
+license = { file = "LICENSE" }
+keywords = [
+    "python-pptx", "cjk", "chinese-text", "ppt-generation",
+    "text-overflow", "ai-presentation", "font-measurement",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business :: Office Suites",
+    "Topic :: Text Processing :: Fonts",
+    "Natural Language :: Chinese (Simplified)",
+]
+requires-python = ">=3.9"
+dependencies = [
+    "python-pptx>=0.6",
+    "Pillow>=10.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/Poy-Coder/cjk-pptx-engine"
+Repository = "https://github.com/Poy-Coder/cjk-pptx-engine"
+Issues = "https://github.com/Poy-Coder/cjk-pptx-engine/issues"
+
+[project.scripts]
+cjk-measure = "cjk_measure.cli:main"
+cjk-audit = "cjk_measure.audit_pptx:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
