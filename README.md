@@ -18,6 +18,14 @@
 
 现有方案靠「中文字 ≈ 1em」估算，误差可达 **14%**（因为不同字体的行高/字宽差异很大），正好落在「看着差不多、实际放不下」的坑里。
 
+| 场景 | 旧方案（估算） | 本引擎（真字体测量） |
+|------|:------------:|:-----------------:|
+| 微软雅黑 14pt 3 行 | 0.583in ❌ 溢出 | **0.781in** ✅ 刚好 |
+| 宋体 14pt 3 行 | 0.583in ❌ 溢出 | **0.677in** ✅ 刚好 |
+| 正文框固定高度，字多时 | 手动试错 / 大概缩 | **`fit_size` 自动缩到放得下** |
+
+> 校准方法：生成测试 PPTX，每页在引擎预测的文本底部画红色标线，PowerPoint 目视验证。参见 [`workspace/calibration_v3.pptx`](workspace/calibration_v3.pptx)。
+
 ## 解法
 
 真字体测量 → 精确折行 → 精确高度 → 自动缩字/分页 → 交付前审计。
@@ -65,35 +73,95 @@ pip install -e .
 
 ## 快速上手
 
-### 在生成 PPTX 时使用
+### 量一段文字
 
 ```python
-from cjk_measure import measure_h, fit_size, wrap_lines
+from cjk_measure import measure_h, wrap_lines
+
+text = "根据《中华人民共和国行政处罚法》第五十四条的规定，行政机关应当依法作出行政处罚决定。"
 
 # 量一下这段文字在 8 英寸宽的框里占多高
-h = measure_h(
-    "根据《行政处罚法》第五十四条…",
-    pt=14, box_w_in=8.0,
-    font_name="微软雅黑",
-)
-print(f"需要 {h:.3f} 英寸高")  # → 0.781 in
+h = measure_h(text, pt=14, box_w_in=8.0, font_name="微软雅黑")
+print(f"需要 {h:.3f} 英寸高")  # → 0.781 in (3行)
 
-# 或者直接缩到刚好能放下
-safe_size = fit_size(
-    text, box_w_in=8.0, box_h_in=1.5,
-    want_pt=14, font_name="微软雅黑",
-)
-print(f"建议字号: {safe_size:.0f}pt")  # → 14pt
+# 看具体怎么折行的
+lines = wrap_lines(text, pt=14, box_w_in=8.0, font_name="微软雅黑")
+for i, l in enumerate(lines, 1):
+    print(f"  行{i}: {l}")
 ```
 
-### 一键审计
+### 生成 PPTX 时使用（完整示例）
+
+```python
+from pptx import Presentation
+from pptx.util import Inches, Pt
+from pptx.enum.text import MSO_AUTO_SIZE
+from cjk_measure import measure_h, fit_size
+
+prs = Presentation()
+slide = prs.slides.add_slide(prs.slide_layouts[6])
+
+text = "违法行为事实清楚，证据确凿充分，且依据有关法律法规应当给予行政处罚的。"
+box_w, box_h = 8.0, 1.2  # 英寸
+
+# 先量——用渲染时的真实字体
+predicted = measure_h(text, pt=14, box_w_in=box_w, font_name="仿宋")
+print(f"文字需要 {predicted:.3f}in，框高 {box_h:.1f}in")
+
+# 如果放不下，自动缩到最大可容字号
+if predicted > box_h:
+    safe_pt = fit_size(text, box_w, box_h, want_pt=14, font_name="仿宋")
+    print(f"缩到 {safe_pt:.0f}pt")
+else:
+    safe_pt = 14
+
+# 创建文本框（尺寸精确，关掉自动缩字）
+txBox = slide.shapes.add_textbox(
+    Inches(1), Inches(1), Inches(box_w), Inches(box_h)
+)
+tf = txBox.text_frame
+tf.word_wrap = True
+tf.auto_size = MSO_AUTO_SIZE.NONE
+tf.margin_left = Inches(0)
+tf.margin_right = Inches(0)
+tf.margin_top = Inches(0)
+tf.margin_bottom = Inches(0)
+
+p = tf.paragraphs[0]
+p.line_spacing = 1.0
+run = p.add_run()
+run.text = text
+run.font.size = Pt(safe_pt)
+run.font.name = "仿宋"
+
+# 交付前审计
+import subprocess
+subprocess.run(["cjk-audit", "my_deck.pptx"])
+```
+
+### 一键审计已生成的 PPTX
 
 ```bash
-# 溢出 + 越界 + 字体替换 + 美学 lint
+# 溢出 + 越界 + 字体替换 + 重叠检测 + 美学检查
 cjk-audit my_deck.pptx
 
-# 严格模式（美学 P1 也阻断）
+# 输出示例:
+#   slide 13.333x7.500 in
+#   — BLOCKING: bounds/overflow = 0
+#   — AESTHETIC: P1=0 others=3 (纯逻辑建议)
+#   RESULT: PASS — 0 越界 · 0 溢出。
+```
+
+```bash
+# 严格模式（美学 P1 也阻断交付）
 cjk-audit my_deck.pptx --strict
+```
+
+### 美学检查（单独运行）
+
+```bash
+# 纯逻辑检查：对齐、重叠、对比度、假斜体、字号节奏…
+python -m cjk_measure.aesthetic_lint my_deck.pptx
 ```
 
 ### 字体诊断
