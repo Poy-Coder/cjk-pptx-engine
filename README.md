@@ -174,6 +174,106 @@ cjk-measure registry
 cjk-measure measure "违法行为事实清楚" --font 宋体 --size 14 --width 8
 ```
 
+## 集成指南
+
+### 方式 A：紧集成（推荐 — 生成时防御）
+
+用 `txt()` 助手函数替换 python-pptx 原生的 `add_textbox()`，所有文字框自动走量字逻辑：
+
+```python
+from pptx.util import Inches, Pt
+from pptx.enum.text import MSO_AUTO_SIZE
+from cjk_measure import measure_h, fit_size, clip_to_box
+
+def add_textbox(slide, left, top, width, height, text, font_name, font_size,
+                line_spacing=1.0, fit=False, clip=False):
+    """
+    安全的文本框：自动缩字/裁剪，钉死东亚字体，不溢出。
+    
+    参数:
+        fit: True → 文字放不下时自动缩小字号
+        clip: True → 超过 N 行时裁剪加 "…"
+    """
+    if fit:
+        font_size = fit_size(text, width, height, font_size,
+                             font_name=font_name, line_spacing=line_spacing)
+    
+    tb = slide.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(height))
+    tf = tb.text_frame
+    tf.word_wrap = True
+    tf.auto_size = MSO_AUTO_SIZE.NONE
+    tf.margin_left = Inches(0)
+    tf.margin_right = Inches(0)
+    tf.margin_top = Inches(0)
+    tf.margin_bottom = Inches(0)
+    
+    p = tf.paragraphs[0]
+    p.alignment = PP_ALIGN.LEFT
+    p.line_spacing = line_spacing
+    run = p.add_run()
+    run.text = text
+    run.font.size = Pt(font_size)
+    run.font.name = font_name
+    run.font.color.rgb = RGBColor(0x33, 0x33, 0x33)
+    
+    # 钉死东亚字体槽（CJK 走 ea，换机打开也不会走样）
+    from pptx.oxml.ns import qn
+    rPr = run._r.get_or_add_rPr()
+    ea = rPr.makeelement(qn('a:ea'), {'typeface': font_name})
+    rPr.append(ea)
+    
+    return tb
+
+
+# 使用示例
+slide = prs.slides.add_slide(prs.slide_layouts[6])
+add_textbox(slide, 1, 1, 8, 1.5, 
+            "违法行为事实清楚，证据确凿……",
+            font_name="仿宋", font_size=14, fit=True)
+```
+
+### 方式 B：松集成（审计模式 — 适合任何工具生成的 PPTX）
+
+不管 PPTX 是谁生成的（GordenPPT、ppt-master、Copilot、ChatGPT…），交付前跑一遍审计：
+
+```bash
+# 检查溢出 + 越界 + 字体替换 + 重叠 + 美学
+cjk-audit generated_deck.pptx
+
+# 集成到 CI / 自动化流程
+python -c "
+from cjk_measure import audit_pptx
+blocking, subs, sw, sh = audit_pptx.audit('generated_deck.pptx')
+if blocking:
+    print(f'❌ {len(blocking)} 个阻塞问题，拒绝交付')
+    exit(1)
+print('✅ 通过')
+"
+```
+
+### 方式 C：AI 生成流程的标准接入
+
+AI 在写 python-pptx 代码时，按这个模板做就能避免溢出：
+
+```
+1. 规划内容 → 用 measure_h 算每段文字的真实占高
+2. 够放 → 直接放；不够 → fit_size 缩字号 或 分页
+3. 创建文本框 → 钉死 ea 字体槽
+4. 交付前 → cjk-audit 审计闸门
+```
+
+对应到提示词工程，就是让 LLM 在生成代码时默认套用 `add_textbox()` 助手函数（见方式 A），而不是直接调 python-pptx 的 `add_textbox()`。
+
+### 与现有 PPT 工具的集成参考
+
+| 工具 | 接入点 | 方式 | 说明 |
+|------|--------|:----:|------|
+| **ppt-master** | `svg_to_pptx/drawingml_utils.py` → `estimate_text_width()` | 紧集成 | 替换宽度估算函数为 `wrap_lines()`，并在 `convert_text()` 中用 `measure_h()` 算行高 |
+| **GordenPPT** | 模板渲染器的文本框创建步骤 | 紧集成 | 用 `add_textbox()` 助手替换原生 `add_textbox()` |
+| **任意 python-pptx 脚本** | 审计 | 松集成 | 生成后跑 `cjk-audit deck.pptx` |
+
+> 接入遇到问题？提 [Issue](https://github.com/Poy-Coder/cjk-pptx-engine/issues) 或 PR。
+
 ## 核心函数
 
 | 函数 | 用途 |
