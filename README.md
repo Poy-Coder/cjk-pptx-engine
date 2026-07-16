@@ -73,7 +73,31 @@ pip install -e .
 
 ## 快速上手
 
-### 量一段文字
+### 一行命令安装
+
+```bash
+pip install git+https://github.com/Poy-Coder/cjk-pptx-engine.git
+```
+
+### 最简单的用法（不会溢出）
+
+```python
+from pptx import Presentation
+from cjk_measure import safe_textbox
+
+prs = Presentation()
+slide = prs.slides.add_slide(prs.slide_layouts[6])
+
+# 自动量字、自动缩到刚好放下、自动钉字体
+safe_textbox(slide, left=1, top=1, width=8, height=1.2,
+             text="违法行为事实清楚，证据确凿充分，应予处罚。",
+             font_name="仿宋", font_size=14)
+```
+
+`safe_textbox` 跟 `add_textbox` 用法一样，但它会在后台：
+1. 用真字体量文字占多高 → 放不下就自动缩字号
+2. 钉死 ea 字体槽 → 换机打开不对不齐
+3. 关掉 PowerPoint 自动缩字 → 不会跑偏
 
 ```python
 from cjk_measure import measure_h, wrap_lines
