@@ -14,6 +14,7 @@ from pptx.dml.color import RGBColor
 from pptx.oxml.ns import qn
 
 from .measure_engine import fit_size as _fit_size
+from .measure_engine import resolve_font as _resolve_font
 
 
 def safe_textbox(slide, left, top, width, height, text,
@@ -24,7 +25,8 @@ def safe_textbox(slide, left, top, width, height, text,
                  line_spacing: float = 1.0,
                  alignment=PP_ALIGN.LEFT,
                  fit: bool = True,
-                 min_pt: float = 7.0):
+                 min_pt: float = 7.0,
+                 quiet: bool = False):
     """Create a text box that is GUARANTEED not to overflow.
 
     Parameters
@@ -55,6 +57,17 @@ def safe_textbox(slide, left, top, width, height, text,
         ``font_size`` regardless of overflow.
     min_pt : float
         Smallest font size allowed when ``fit=True``.
+    quiet : bool
+        When True, suppress font-substitution warnings. Default False.
+
+    Notes
+    -----
+    **Font substitution warning.** If *font_name* is not installed on the
+    current machine, the engine measures with a metrically similar substitute
+    (always equal or wider — so overflow is never missed). The PPTX file still
+    records the requested *font_name*, but it will render in whatever fallback
+    font PowerPoint picks on the opening machine. To avoid surprises, either
+    install the font or check ``cjk-measure registry`` first.
 
     Returns
     -------
@@ -70,7 +83,20 @@ def safe_textbox(slide, left, top, width, height, text,
     >>> safe_textbox(slide, 1, 1, 8, 1.5, "违法行为事实清楚，证据确凿。",
     ...              font_name="仿宋", font_size=14)
     """
-    # ① 如果放不下，先自动缩字号
+    # ① 检查字体是否安装，没装则告警
+    if not quiet and font_name:
+        res = _resolve_font(font_name, bold)
+        if res.substituted:
+            msg = (
+                f"[cjk-measure] 字体 '{font_name}' 未安装，"
+                f"已用 '{res.family}' 代量（偏宽=保守，不会漏判溢出）。"
+                f" PPTX 中仍记录为 '{font_name}'，"
+                f"但当前机器会用其他字体替代渲染。"
+                f" 建议安装此字体，或运行 `cjk-measure registry` 查看可用字体。"
+            )
+            print(msg)
+
+    # ② 如果放不下，先自动缩字号
     if fit and text.strip():
         font_size = _fit_size(
             text, width, height, font_size,
